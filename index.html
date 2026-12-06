@@ -13,10 +13,10 @@
   <meta name="apple-mobile-web-app-title" content="Borç Planı" />
   <meta name="description" content="Kişi odaklı borç, alacak, esnek taksit ödemesi ve takvim alarmlı yerel finans takip uygulaması." />
 
-  <!-- Inline SVG Uygulama İkonu -->
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230f2d52'/%3E%3Cstop offset='100%25' stop-color='%231a4980'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Crect x='96' y='132' width='320' height='268' rx='40' fill='none' stroke='%23ffffff' stroke-width='26'/%3E%3Cline x1='96' y1='216' x2='416' y2='216' stroke='%23ffffff' stroke-width='24'/%3E%3Cline x1='180' y1='90' x2='180' y2='164' stroke='%23ffffff' stroke-width='26' stroke-linecap='round'/%3E%3Cline x1='332' y1='90' x2='332' y2='164' stroke='%23ffffff' stroke-width='26' stroke-linecap='round'/%3E%3Ctext x='256' y='348' text-anchor='middle' font-family='Arial,sans-serif' font-weight='bold' font-size='112' fill='%234ADE80'%3E%E2%82%BA%3C/text%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <!-- PWA Manifest ve Android Uygulama İkonları -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png" />
 
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -783,29 +783,21 @@
      * 4. PWA MANIFEST VE TELEFONA YÜKLEME
      *****************************************************************/
     function setupPWAManifest() {
-      if (document.querySelector('link[rel="manifest"]')) return;
-      try {
-        const iconUrl = document.getElementById('app-icon-link').href;
-        const manifest = {
-          name: 'Borç & Alacak Planı',
-          short_name: 'Borç Planı',
-          description: 'Kişi odaklı borç, alacak ve esnek taksit takip uygulaması.',
-          start_url: '.',
-          display: 'standalone',
-          background_color: '#f1f5f9',
-          theme_color: '#0f2d52',
-          lang: 'tr',
-          icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
-        };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = URL.createObjectURL(blob);
-        document.head.appendChild(link);
-      } catch (e) {
-        console.warn('PWA manifest oluşturulamadı:', e);
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+            console.warn('Service Worker kaydedilemedi:', err);
+          });
+        });
       }
     }
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      document.getElementById('header-install-btn')?.classList.add('hidden');
+      document.getElementById('pwa-settings-banner')?.classList.add('hidden');
+      showToast('Uygulama ana ekranınıza yüklendi!', 'success');
+    });
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -1953,18 +1945,9 @@
         showToast('Önce "Bildirim İzni" butonuna dokunun.', 'info');
         return;
       }
-      const opts = {
-        body: 'Ödeme ve tahsilat hatırlatmalarınız bu şekilde görünecektir.',
-        icon: 'icons/icon-192.png',
-        badge: 'icons/icon-192.png'
-      };
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.ready
-          .then((reg) => reg.showNotification('Borç & Alacak Planı', opts))
-          .catch(() => { try { new Notification('Borç & Alacak Planı', opts); } catch (e) {} });
-      } else {
-        new Notification('Borç & Alacak Planı', opts);
-      }
+      new Notification('Borç & Alacak Planı', {
+        body: 'Ödeme ve tahsilat hatırlatmalarınız bu şekilde görünecektir.'
+      });
     }
 
     function formatICSDate(d) {
@@ -2109,13 +2092,6 @@
       loadState();
       renderAll();
     });
-  </script>
-  <script>
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch((err) => console.warn('SW kaydı başarısız:', err));
-      });
-    }
   </script>
 </body>
 </html>
